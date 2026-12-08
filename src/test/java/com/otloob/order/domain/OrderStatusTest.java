@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class OrderStatusTest {
 
-    // الطريق الطبيعي: كل خطوة مسموحة
     @ParameterizedTest
     @CsvSource({
             "PENDING_PAYMENT, PLACED",
@@ -22,14 +21,13 @@ class OrderStatusTest {
         assertTrue(from.canMoveTo(to));
     }
 
-    // حاجات لازم تترفض
     @ParameterizedTest
     @CsvSource({
-            "PENDING_PAYMENT, ACCEPTED",   // المطعم يقبل قبل الدفع
-            "DELIVERED,       PREPARING",  // يرجع لورا
-            "ACCEPTED,        CANCELLED",  // العميل يلغي بعد ما المطعم قبل
-            "PLACED,          DELIVERED",  // يقفز خطوات
-            "CANCELLED,       PLACED"      // يرجع من حالة نهائية
+            "PENDING_PAYMENT, ACCEPTED",
+            "DELIVERED,       PREPARING",
+            "ACCEPTED,        CANCELLED",
+            "PLACED,          DELIVERED",
+            "CANCELLED,       PLACED"
     })
     void invalidTransitionsAreRejected(OrderStatus from, OrderStatus to) {
         assertFalse(from.canMoveTo(to));

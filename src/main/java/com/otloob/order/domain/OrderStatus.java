@@ -15,7 +15,6 @@ public enum OrderStatus {
     DELIVERED,
     CANCELLED;
 
-    /** الحالات اللي ينفع الطلب يروحلها من الحالة دي */
     public Set<OrderStatus> allowedNext() {
         return switch (this) {
             case PENDING_PAYMENT -> Set.of(PLACED, PAYMENT_FAILED, CANCELLED);
@@ -24,7 +23,7 @@ public enum OrderStatus {
             case PREPARING       -> Set.of(READY);
             case READY           -> Set.of(PICKED_UP);
             case PICKED_UP       -> Set.of(DELIVERED);
-            case DELIVERED, REJECTED, CANCELLED, PAYMENT_FAILED -> Set.of(); // نهاية السكة
+            case DELIVERED, REJECTED, CANCELLED, PAYMENT_FAILED -> Set.of();
         };
     }
 
