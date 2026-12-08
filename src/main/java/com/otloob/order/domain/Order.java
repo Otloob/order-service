@@ -60,4 +60,36 @@ public class Order {
     void onUpdate() {
         updatedAt = LocalDateTime.now();
     }
+
+
+    public static Order create(Long userId, Long restaurantId, Long cartId,
+                               long subtotal, long deliveryFee, long discount, long total,
+                               String deliveryAddress, String notes) {
+        Order order = new Order();
+        order.userId = userId;
+        order.restaurantId = restaurantId;
+        order.cartId = cartId;
+        order.subtotal = subtotal;
+        order.deliveryFee = deliveryFee;
+        order.discount = discount;
+        order.total = total;
+        order.deliveryAddress = deliveryAddress;
+        order.notes = notes;
+
+        order.status = OrderStatus.PENDING_PAYMENT;
+        order.history.add(new OrderStatusHistory(order, null, OrderStatus.PENDING_PAYMENT, ChangedBy.CUSTOMER));
+        return order;
+    }
+
+    public void addItem(Long menuItemId, String name, long unitPrice, int quantity, String options) {
+        items.add(new OrderItem(this, menuItemId, name, unitPrice, quantity, options));
+    }
+
+    public void changeStatus(OrderStatus next, ChangedBy changedBy) {
+        if (!status.canMoveTo(next)) {
+            throw new InvalidStatusTransitionException(status, next);
+        }
+        history.add(new OrderStatusHistory(this, status, next, changedBy));
+        status = next;
+    }
 }

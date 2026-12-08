@@ -31,4 +31,12 @@ public class OrderStatusHistory {
     private ChangedBy changedBy;
 
     private LocalDateTime changedAt;
+    OrderStatusHistory(Order order, OrderStatus fromStatus,
+                       OrderStatus toStatus, ChangedBy changedBy) {
+        this.order = order;
+        this.fromStatus = fromStatus;
+        this.toStatus = toStatus;
+        this.changedBy = changedBy;
+        this.changedAt = LocalDateTime.now();
+    }
 }

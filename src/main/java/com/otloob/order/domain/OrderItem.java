@@ -24,4 +24,13 @@ public class OrderItem {
     private long unitPrice;
     private int quantity;
     private String options;
+    OrderItem(Order order, Long menuItemId, String name,
+              long unitPrice, int quantity, String options) {
+        this.order = order;
+        this.menuItemId = menuItemId;
+        this.name = name;
+        this.unitPrice = unitPrice;
+        this.quantity = quantity;
+        this.options = options;
+    }
 }
