@@ -47,6 +47,9 @@ public class OrderItem extends BaseEntity {
     @Column(name = "line_total", nullable = false)
     private long lineTotal;
 
+    @Column(name = "options", length = 1000)
+    private String options;
+
     @Column(name = "notes", length = 1000)
     private String notes;
 }

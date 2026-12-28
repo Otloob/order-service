@@ -15,7 +15,6 @@ public enum OrderStatus {
     REJECTED,
     FAILED;
 
-
     public boolean canTransitionTo(OrderStatus next) {
         if (next == null) {
             return false;
@@ -24,8 +23,14 @@ public enum OrderStatus {
         return switch (this) {
             case PENDING_PAYMENT -> next == PLACED || next == FAILED || next == CANCELLED;
             case PLACED -> next == RESTAURANT_ACCEPTED || next == REJECTED || next == CANCELLED;
+            case RESTAURANT_ACCEPTED -> next == PREPARING;
+            case PREPARING -> next == READY_FOR_PICKUP;
+            case READY_FOR_PICKUP -> next == PICKED_UP;
+            case PICKED_UP -> next == DELIVERED;
+            // Not used yet: a driver can be assigned before or after the food is
+            // ready, so the assignment is stored in Order.driverId instead.
+            case DRIVER_ASSIGNED, OUT_FOR_DELIVERY -> false;
             case DELIVERED, CANCELLED, REJECTED, FAILED -> false;
-            default -> false;
         };
     }
 

@@ -1,5 +1,6 @@
 package com.outloob.order_service.mapper;
 
+import com.outloob.order_service.entity.ActorType;
 import com.outloob.order_service.entity.Order;
 import com.outloob.order_service.entity.OrderItem;
 import com.outloob.order_service.entity.OrderStatus;
@@ -7,16 +8,14 @@ import com.outloob.order_service.entity.OrderStatusHistory;
 import com.outloob.order_service.entity.PaymentMethod;
 import com.outloob.order_service.entity.PaymentStatus;
 import com.outloob.order_service.exception.IllegalOrderTransitionException;
+import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * All Order behaviour lives here so the JPA entities stay anemic
- * (fields + Lombok getters/setters only).
- */
+@Component
 public class OrderMapper {
 
     public Order createOrder(UUID customerId, UUID restaurantId, PaymentMethod paymentMethod) {
@@ -24,7 +23,7 @@ public class OrderMapper {
         Objects.requireNonNull(restaurantId, "restaurantId must not be null");
         Objects.requireNonNull(paymentMethod, "paymentMethod must not be null");
 
-        return Order.builder()
+        Order order = Order.builder()
                 .id(UUID.randomUUID())
                 .shortCode(generateShortCode())
                 .customerId(customerId)
@@ -34,6 +33,8 @@ public class OrderMapper {
                         ? PaymentStatus.PENDING
                         : PaymentStatus.PENDING_COLLECTION)
                 .build();
+        addHistory(order, null, order.getStatus(), ActorType.CUSTOMER, customerId, null, Instant.now());
+        return order;
     }
 
     public OrderItem createItem(UUID itemId,
@@ -74,22 +75,32 @@ public class OrderMapper {
         recalculateTotals(order);
     }
 
+    public void applyDeliveryFee(Order order, long deliveryFee) {
+        Objects.requireNonNull(order, "order must not be null");
+        if (deliveryFee < 0) {
+            throw new IllegalArgumentException("deliveryFee must not be negative");
+        }
+
+        order.setDeliveryFee(deliveryFee);
+        recalculateTotals(order);
+    }
+
     private void recalculateTotals(Order order) {
         long newFoodSubtotal = 0L;
         for (OrderItem item : order.getItems()) {
             newFoodSubtotal = Math.addExact(newFoodSubtotal, item.getLineTotal());
         }
         order.setFoodSubtotal(newFoodSubtotal);
-        order.setTotal(newFoodSubtotal);
+        order.setTotal(Math.addExact(newFoodSubtotal, order.getDeliveryFee()));
     }
 
     public OrderStatusHistory transitionTo(Order order, OrderStatus next) {
-        return transitionTo(order, next, "SYSTEM", null, null, Instant.now());
+        return transitionTo(order, next, ActorType.SYSTEM, null, null, Instant.now());
     }
 
     public OrderStatusHistory transitionTo(Order order,
                                            OrderStatus next,
-                                           String actorType,
+                                           ActorType actorType,
                                            UUID actorId,
                                            String reason,
                                            Instant at) {
@@ -115,14 +126,24 @@ public class OrderMapper {
             order.setDeliveredAt(changedAt);
         }
 
+        return addHistory(order, previous, next, actorType, actorId, reason, changedAt);
+    }
+
+    private OrderStatusHistory addHistory(Order order,
+                                          OrderStatus from,
+                                          OrderStatus to,
+                                          ActorType actorType,
+                                          UUID actorId,
+                                          String reason,
+                                          Instant at) {
         OrderStatusHistory historyRow = OrderStatusHistory.builder()
                 .order(order)
-                .fromStatus(previous)
-                .toStatus(next)
+                .fromStatus(from)
+                .toStatus(to)
                 .actorType(actorType)
                 .actorId(actorId)
                 .reason(reason)
-                .at(changedAt)
+                .at(at)
                 .build();
         order.getHistory().add(historyRow);
         return historyRow;
