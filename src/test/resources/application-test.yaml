@@ -29,3 +29,7 @@ eureka:
     enabled: false
     register-with-eureka: false
     fetch-registry: false
+
+order:
+  scheduling:
+    enabled: false
