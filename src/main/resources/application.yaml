@@ -25,6 +25,11 @@ spring:
 server:
   port: 8087
 
+# Other services, by URL until we use Eureka names.
+clients:
+  cart:
+    url: ${CART_SERVICE_URL:http://localhost:8085}
+
 ---
 # Use the config server everywhere except tests.
 spring:
