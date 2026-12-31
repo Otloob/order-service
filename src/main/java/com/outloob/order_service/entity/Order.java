@@ -16,6 +16,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,6 +44,12 @@ public class Order extends BaseEntity {
     @Column(name = "restaurant_id", nullable = false)
     private UUID restaurantId;
 
+    @Column(name = "cart_id")
+    private UUID cartId;
+
+    @Column(name = "driver_id")
+    private UUID driverId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     @Builder.Default
@@ -56,8 +63,14 @@ public class Order extends BaseEntity {
     @Column(name = "payment_status", nullable = false, length = 32)
     private PaymentStatus paymentStatus;
 
+    @Column(name = "payment_id", length = 64)
+    private String paymentId;
+
     @Column(name = "food_subtotal", nullable = false)
     private long foodSubtotal;
+
+    @Column(name = "delivery_fee", nullable = false)
+    private long deliveryFee;
 
     @Column(name = "total", nullable = false)
     private long total;
@@ -66,6 +79,12 @@ public class Order extends BaseEntity {
     @Builder.Default
     private String currency = "EGP";
 
+    @Column(name = "delivery_address", length = 1000)
+    private String deliveryAddress;
+
+    @Column(name = "notes", length = 1000)
+    private String notes;
+
     @Column(name = "placed_at")
     private Instant placedAt;
 
@@ -73,11 +92,12 @@ public class Order extends BaseEntity {
     private Instant deliveredAt;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 100)
     @Builder.Default
     private List<OrderItem> items = new ArrayList<>();
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("at ASC")
+    @OrderBy("at ASC, id ASC")
     @Builder.Default
     private List<OrderStatusHistory> history = new ArrayList<>();
 

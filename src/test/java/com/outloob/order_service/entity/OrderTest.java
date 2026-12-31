@@ -77,14 +77,14 @@ class OrderTest {
         assertThat(row).isNotNull();
         assertThat(row.getFromStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(row.getToStatus()).isEqualTo(OrderStatus.PLACED);
-        assertThat(row.getActorType()).isEqualTo("SYSTEM");
-        assertThat(order.getHistory()).hasSize(1);
+        assertThat(row.getActorType()).isEqualTo(ActorType.SYSTEM);
+        assertThat(order.getHistory()).hasSize(2);
     }
 
     @Test
     void transitionHistoryIsPersistedWithTheOrder() {
         Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
-        orderMapper.transitionTo(order, OrderStatus.PLACED, "CUSTOMER", UUID.randomUUID(), null, null);
+        orderMapper.transitionTo(order, OrderStatus.PLACED, ActorType.CUSTOMER, UUID.randomUUID(), null, null);
 
         Order saved = orderRepository.saveAndFlush(order);
         UUID orderId = saved.getId();
@@ -92,10 +92,12 @@ class OrderTest {
 
         Order loaded = orderRepository.findById(orderId).orElseThrow();
 
-        assertThat(loaded.getHistory()).hasSize(1);
-        assertThat(loaded.getHistory().get(0).getFromStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
-        assertThat(loaded.getHistory().get(0).getToStatus()).isEqualTo(OrderStatus.PLACED);
-        assertThat(loaded.getHistory().get(0).getActorType()).isEqualTo("CUSTOMER");
+        assertThat(loaded.getHistory()).hasSize(2);
+        assertThat(loaded.getHistory().get(0).getFromStatus()).isNull();
+        assertThat(loaded.getHistory().get(0).getToStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(loaded.getHistory().get(1).getFromStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(loaded.getHistory().get(1).getToStatus()).isEqualTo(OrderStatus.PLACED);
+        assertThat(loaded.getHistory().get(1).getActorType()).isEqualTo(ActorType.CUSTOMER);
     }
 
     @Test
@@ -106,7 +108,7 @@ class OrderTest {
 
         assertThat(row).isNull();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
-        assertThat(order.getHistory()).isEmpty();
+        assertThat(order.getHistory()).hasSize(1);
     }
 
     @Test
@@ -119,7 +121,7 @@ class OrderTest {
                 .hasMessageContaining("DELIVERED");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
-        assertThat(order.getHistory()).isEmpty();
+        assertThat(order.getHistory()).hasSize(1);
     }
 
     @Test
@@ -141,7 +143,6 @@ class OrderTest {
 
         assertThat(PaymentMethod.CARD.requiresAuthorization()).isTrue();
         assertThat(PaymentMethod.WALLET.requiresAuthorization()).isTrue();
-        assertThat(PaymentMethod.UPI.requiresAuthorization()).isTrue();
         assertThat(PaymentMethod.CASH.requiresAuthorization()).isFalse();
     }
 }

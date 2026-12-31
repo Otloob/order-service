@@ -46,8 +46,9 @@ public class OrderStatusHistory extends BaseEntity {
     @Column(name = "to_status", nullable = false, length = 32)
     private OrderStatus toStatus;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "actor_type", length = 32)
-    private String actorType;
+    private ActorType actorType;
 
     @Column(name = "actor_id")
     private UUID actorId;
