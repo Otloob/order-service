@@ -44,13 +44,16 @@ branches / merge / conflicts.
   Verified: 83 tests green + on real Postgres 16: V4 applied on an empty table, and on a copy with an old order it
   stopped and rolled back (order kept).
   Concepts: the owner of an ID decides its type, destructive vs additive migration, fail loudly, transactional DDL.
+- [x] **Step 3: cart errors in `GlobalExceptionHandler`** (2026-12-31). `CartNotReadyForCheckoutException` → 422 with
+  cart's `code` + `reason`; `CartServiceUnavailableException` → 503 `CART_SERVICE_UNAVAILABLE`.
+  Verified: 86 tests green (3 new in `GlobalExceptionHandlerTest`); no endpoint uses them yet (step 5).
+  Concepts: custom exception = what happened, global handler = how to answer over HTTP, try/catch only where we can act.
 
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
 1. ~~V3 migration: fee columns + `cart_version`~~ ✅
 2. ~~V4 migration: `customer_id` → `BIGINT`, customer ID is `Long` in code~~ ✅
-3. `GlobalExceptionHandler`: `CartNotReadyForCheckoutException` → 422 (keep code + reason),
-   `CartServiceUnavailableException` → 503.
+3. ~~`GlobalExceptionHandler`: cart errors → 422 / 503~~ ✅
 4. `OrderService.checkout(userId)`: quote → build the order (lines and **all amounts copied from the quote**,
    never recalculated) → save `PENDING_PAYMENT`.
 5. `POST /api/v1/orders` (user from `X-User-Id` until JWT) + `Idempotency-Key` header, so a double tap creates one order.

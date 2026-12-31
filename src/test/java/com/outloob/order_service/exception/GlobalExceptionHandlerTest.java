@@ -52,6 +52,29 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void cartThatNeedsFixingIs422WithTheReason() throws Exception {
+        mvc.perform(get("/cart-not-ready"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CART_NOT_READY_FOR_CHECKOUT"))
+                .andExpect(jsonPath("$.reason").value("DELIVERY_LOCATION_MISSING"));
+    }
+
+    @Test
+    void emptyCartIs422WithoutAReason() throws Exception {
+        mvc.perform(get("/cart-empty"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CART_EMPTY"))
+                .andExpect(jsonPath("$.reason").doesNotExist());
+    }
+
+    @Test
+    void cartServiceDownIs503() throws Exception {
+        mvc.perform(get("/cart-down"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("CART_SERVICE_UNAVAILABLE"));
+    }
+
+    @Test
     void badInputIs400() throws Exception {
         mvc.perform(get("/orders/not-a-uuid"))
                 .andExpect(status().isBadRequest())
@@ -96,6 +119,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/concurrent")
         void concurrent() {
             throw new ObjectOptimisticLockingFailureException("Order", UUID.randomUUID());
+        }
+
+        @GetMapping("/cart-not-ready")
+        void cartNotReady() {
+            throw new CartNotReadyForCheckoutException("CART_NOT_READY_FOR_CHECKOUT", "DELIVERY_LOCATION_MISSING");
+        }
+
+        @GetMapping("/cart-empty")
+        void cartEmpty() {
+            throw new CartNotReadyForCheckoutException("CART_EMPTY", null);
+        }
+
+        @GetMapping("/cart-down")
+        void cartDown() {
+            throw new CartServiceUnavailableException();
         }
 
         @GetMapping("/orders/{id}")
