@@ -18,7 +18,7 @@ class OrderMapperTest {
 
     @Test
     void newOrderStartsWithOneHistoryRowFromTheCustomer() {
-        UUID customerId = UUID.randomUUID();
+        Long customerId = 42L;
 
         Order order = mapper.createOrder(customerId, UUID.randomUUID(), PaymentMethod.CARD);
 
@@ -27,7 +27,8 @@ class OrderMapperTest {
         assertThat(first.getFromStatus()).isNull();
         assertThat(first.getToStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(first.getActorType()).isEqualTo(ActorType.CUSTOMER);
-        assertThat(first.getActorId()).isEqualTo(customerId);
+        assertThat(order.getCustomerId()).isEqualTo(customerId);
+        assertThat(first.getActorId()).isNull();
     }
 
     @Test
@@ -67,7 +68,7 @@ class OrderMapperTest {
     }
 
     private Order orderWithFood(long price) {
-        Order order = mapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order order = mapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         mapper.addItem(order, mapper.createItem(UUID.randomUUID(), "Burger", price, 1));
         return order;
     }

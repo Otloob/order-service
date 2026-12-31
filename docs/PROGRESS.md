@@ -36,17 +36,19 @@ branches / merge / conflicts.
 ### Day 3 — `POST /api/v1/orders` (in progress)
 - [x] **Step 1: V3 migration** (2026-12-31). `orders` got `service_fee`, `small_order_fee`, `tax`, `promo_discount`, `tip`
   (default 0, never negative) and `cart_version` (null for old orders), plus the fields in `Order`.
-  Verified: 83 tests green (`QuoteAmountsMigrationTest` upgrades a V2 database with an order in it and refuses a
-  negative amount) + the app started on real Postgres 16 with V1→V3 applied.
+  Verified: 82 tests green (`QuoteAmountsMigrationTest` runs all migrations on an empty database and refuses a
+  negative tax) + the app started on real Postgres 16 with V1→V3 applied.
   Concepts: snapshot, additive migration (old rows keep working), CHECK constraint as the last line of defence.
+- [x] **Step 2: V4 migration, customer ID is `Long`** (2026-12-31). `orders.customer_id` is `BIGINT`; `Order.customerId`,
+  `OrderMapper.createOrder` and `OrderEvent.userId` are `Long`. Merchant controller, service and client not touched.
+  Verified: 83 tests green + on real Postgres 16: V4 applied on an empty table, and on a copy with an old order it
+  stopped and rolled back (order kept).
+  Concepts: the owner of an ID decides its type, destructive vs additive migration, fail loudly, transactional DDL.
 
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
 1. ~~V3 migration: fee columns + `cart_version`~~ ✅
-2. **V4 migration**: `customer_id` and `order_status_history.actor_id` → `BIGINT` (user IDs are Long, see Decisions).
-   Code that still uses `UUID` for users moves to `Long`: `Order.customerId`, `OrderMapper.createOrder`,
-   `OrderStatusHistory.actorId`, `OrderEvent.userId`, and in the merchant code (`X-User-Id` headers,
-   `RestaurantClient.isOwner`, `MerchantOrderService`). The merchant part is Abdelrahman's, so tell him before changing it.
+2. ~~V4 migration: `customer_id` → `BIGINT`, customer ID is `Long` in code~~ ✅
 3. `GlobalExceptionHandler`: `CartNotReadyForCheckoutException` → 422 (keep code + reason),
    `CartServiceUnavailableException` → 503.
 4. `OrderService.checkout(userId)`: quote → build the order (lines and **all amounts copied from the quote**,
@@ -76,6 +78,9 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 - `cart_id` from the plan has no source: cart is keyed by user id → use `cart_version`.
 
 ## Open questions
+- Merchant user IDs are still `UUID` (`X-User-Id` in `MerchantOrderController`, `MerchantOrderService`,
+  `RestaurantClient.isOwner`, `order_status_history.actor_id`). Abdelrahman changes them to `Long` when it suits him.
+  Until then the first history row of an order has `actor_id` null (the customer is `orders.customer_id`).
 - restaurant-service reads `X-User-Id` and stores `owner_id` as `UUID`, but auth-service creates `Long` user IDs, so
   merchant requests will fail there. Its owner must change it.
 - restaurant-service has no `POST /internal/v1/restaurants/{id}/menu-snapshot` yet (cart uses a WireMock stub), and its

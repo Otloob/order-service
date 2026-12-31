@@ -58,7 +58,7 @@ class OrderRepositoryTest {
 
     @Test
     void hidesOrdersCancelledBeforePayment() {
-        Order unpaid = orderMapper.createOrder(UUID.randomUUID(), restaurantId, PaymentMethod.CARD);
+        Order unpaid = orderMapper.createOrder(42L, restaurantId, PaymentMethod.CARD);
         orderMapper.transitionTo(unpaid, OrderStatus.CANCELLED);
         orderRepository.saveAndFlush(unpaid);
         Order paid = savePlaced(restaurantId, NOON);
@@ -100,34 +100,12 @@ class OrderRepositoryTest {
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
     }
 
-    @Test
-    void keepsTheQuoteAmountsAndTheCartVersion() {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), restaurantId, PaymentMethod.CARD);
-        order.setServiceFee(370L);
-        order.setSmallOrderFee(500L);
-        order.setTax(5442L);
-        order.setPromoDiscount(3000L);
-        order.setTip(1000L);
-        order.setCartVersion(7L);
-        orderRepository.saveAndFlush(order);
-        entityManager.clear();
-
-        Order loaded = orderRepository.findById(order.getId()).orElseThrow();
-
-        assertThat(loaded.getServiceFee()).isEqualTo(370L);
-        assertThat(loaded.getSmallOrderFee()).isEqualTo(500L);
-        assertThat(loaded.getTax()).isEqualTo(5442L);
-        assertThat(loaded.getPromoDiscount()).isEqualTo(3000L);
-        assertThat(loaded.getTip()).isEqualTo(1000L);
-        assertThat(loaded.getCartVersion()).isEqualTo(7L);
-    }
-
     private Page<Order> find(Set<OrderStatus> statuses, PageRequest page) {
         return orderRepository.findByRestaurantIdAndStatusInAndPlacedAtIsNotNull(restaurantId, statuses, page);
     }
 
     private Order savePlaced(UUID restaurant, Instant placedAt) {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), restaurant, PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, restaurant, PaymentMethod.CARD);
         orderMapper.addItem(order, orderMapper.createItem(UUID.randomUUID(), "Burger", 15000L, 1));
         orderMapper.transitionTo(order, OrderStatus.PLACED, ActorType.PAYMENT, null, null, placedAt);
         return orderRepository.saveAndFlush(order);

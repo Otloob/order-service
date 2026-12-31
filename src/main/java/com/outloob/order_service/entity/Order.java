@@ -39,7 +39,7 @@ public class Order extends BaseEntity {
     private String shortCode;
 
     @Column(name = "customer_id", nullable = false)
-    private UUID customerId;
+    private Long customerId;
 
     @Column(name = "restaurant_id", nullable = false)
     private UUID restaurantId;

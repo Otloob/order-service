@@ -18,7 +18,7 @@ import java.util.UUID;
 @Component
 public class OrderMapper {
 
-    public Order createOrder(UUID customerId, UUID restaurantId, PaymentMethod paymentMethod) {
+    public Order createOrder(Long customerId, UUID restaurantId, PaymentMethod paymentMethod) {
         Objects.requireNonNull(customerId, "customerId must not be null");
         Objects.requireNonNull(restaurantId, "restaurantId must not be null");
         Objects.requireNonNull(paymentMethod, "paymentMethod must not be null");
@@ -33,7 +33,8 @@ public class OrderMapper {
                         ? PaymentStatus.PENDING
                         : PaymentStatus.PENDING_COLLECTION)
                 .build();
-        addHistory(order, null, order.getStatus(), ActorType.CUSTOMER, customerId, null, Instant.now());
+        // No actorId: that column is still a UUID (merchant code). The customer is order.customerId.
+        addHistory(order, null, order.getStatus(), ActorType.CUSTOMER, null, null, Instant.now());
         return order;
     }
 

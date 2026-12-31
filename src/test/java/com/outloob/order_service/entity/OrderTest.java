@@ -28,7 +28,7 @@ class OrderTest {
 
     @Test
     void savesAndReadsAnOrderWithItsItems() {
-        UUID customerId = UUID.randomUUID();
+        Long customerId = 42L;
         UUID restaurantId = UUID.randomUUID();
 
         Order order = orderMapper.createOrder(customerId, restaurantId, PaymentMethod.CASH);
@@ -67,7 +67,7 @@ class OrderTest {
 
     @Test
     void pendingPaymentCanTransitionToPlacedAndWritesHistory() {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
 
         OrderStatusHistory row = orderMapper.transitionTo(order, OrderStatus.PLACED);
 
@@ -83,7 +83,7 @@ class OrderTest {
 
     @Test
     void transitionHistoryIsPersistedWithTheOrder() {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         orderMapper.transitionTo(order, OrderStatus.PLACED, ActorType.CUSTOMER, UUID.randomUUID(), null, null);
 
         Order saved = orderRepository.saveAndFlush(order);
@@ -102,7 +102,7 @@ class OrderTest {
 
     @Test
     void sameStatusTransitionIsANoOp() {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.WALLET);
+        Order order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.WALLET);
 
         OrderStatusHistory row = orderMapper.transitionTo(order, OrderStatus.PENDING_PAYMENT);
 
@@ -113,7 +113,7 @@ class OrderTest {
 
     @Test
     void pendingPaymentCannotTransitionToDelivered() {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.WALLET);
+        Order order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.WALLET);
 
         assertThatThrownBy(() -> orderMapper.transitionTo(order, OrderStatus.DELIVERED))
                 .isInstanceOf(IllegalOrderTransitionException.class)
