@@ -33,13 +33,18 @@ Full suite after merge: **80 tests green**.
 own DTO copy, optimistic concurrency with a version, idempotency, testing with a fake server (Arrange → Act → Assert),
 branches / merge / conflicts.
 
+### Day 3 — `POST /api/v1/orders` (in progress)
+- [x] **Step 1: V3 migration** (2026-12-31). `orders` got `service_fee`, `small_order_fee`, `tax`, `promo_discount`, `tip`
+  (default 0, never negative) and `cart_version` (null for old orders), plus the fields in `Order`.
+  Verified: 83 tests green (`QuoteAmountsMigrationTest` upgrades a V2 database with an order in it and refuses a
+  negative amount) + the app started on real Postgres 16 with V1→V3 applied.
+  Concepts: snapshot, additive migration (old rows keep working), CHECK constraint as the last line of defence.
+
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
-1. **V3 migration**:
-   - `customer_id` → `BIGINT` (user IDs are Long, see Decisions).
-   - Fee columns from the quote: `service_fee`, `small_order_fee`, `tax`, `promo_discount`, `tip`.
-   - `cart_version BIGINT` (cart has no id; the version is what `consume` needs).
-2. Code that still uses `UUID` for users moves to `Long`: `Order.customerId`, `OrderMapper.createOrder`,
+1. ~~V3 migration: fee columns + `cart_version`~~ ✅
+2. **V4 migration**: `customer_id` and `order_status_history.actor_id` → `BIGINT` (user IDs are Long, see Decisions).
+   Code that still uses `UUID` for users moves to `Long`: `Order.customerId`, `OrderMapper.createOrder`,
    `OrderStatusHistory.actorId`, `OrderEvent.userId`, and in the merchant code (`X-User-Id` headers,
    `RestaurantClient.isOwner`, `MerchantOrderService`). The merchant part is Abdelrahman's, so tell him before changing it.
 3. `GlobalExceptionHandler`: `CartNotReadyForCheckoutException` → 422 (keep code + reason),
@@ -57,6 +62,7 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 |---|---|
 | **User IDs are `Long`** in every service, as auth-service creates them (team agreed). | The service that creates the ID owns its format. |
 | **payment-service gets the billing data (name, phone, email, address) from user-service itself.** order only sends order id, amount, currency, user id. | Billing data is Paymob's need, not order's. |
+| Restaurant and menu item IDs are **`UUID`** (checked in restaurant-service); `rst_1` is only stub data in cart. | Same rule: the owner of the ID decides. |
 | **Kafka** for all events (no RabbitMQ). | One broker for the platform; delivery-service already uses it. |
 | Order amounts are **copied from the cart quote**, never recalculated in order. | cart-service owns pricing; the customer must pay what the cart showed. |
 | `PRICE_CHANGED` **blocks** checkout until the customer calls accept-prices. | The customer must see the new price before paying. |
@@ -70,10 +76,14 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 - `cart_id` from the plan has no source: cart is keyed by user id → use `cart_version`.
 
 ## Open questions
-- restaurant and menu item IDs: the cart stubs use strings (`rst_1`, `itm_burger`) but `restaurant_id` / `item_id`
-  in order are `UUID`. Check restaurant-service's real ID type before Day 3 live tests.
+- restaurant-service reads `X-User-Id` and stores `owner_id` as `UUID`, but auth-service creates `Long` user IDs, so
+  merchant requests will fail there. Its owner must change it.
+- restaurant-service has no `POST /internal/v1/restaurants/{id}/menu-snapshot` yet (cart uses a WireMock stub), and its
+  prices are `Double`, not piasters. Without it no real cart can be priced.
+- There is no promotion-service repo, so promos only work against the stub.
+- The checkout quote has no delivery address: take it from the order request (recommended) or from user-service?
 - Port 8085 is used by both cart-service and api-gateway in `otlob-configs`.
 - `/internal/**` endpoints have no service-to-service auth yet.
 - `otlob-configs/order-service.yml` needs `clients.cart.url` (and `clients.restaurant.url`).
 - `PaymentMethod` still has `WALLET` and `CASH`; the plan is card only.
-- Tests use H2 with `create-drop`, so Flyway migrations are not tested.
+- Only `QuoteAmountsMigrationTest` runs the Flyway files (on H2, not Postgres); the other tests use `create-drop`.

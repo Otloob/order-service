@@ -47,6 +47,10 @@ public class Order extends BaseEntity {
     @Column(name = "cart_id")
     private UUID cartId;
 
+    /** The cart version that was ordered; consume sends it back. Null for orders older than V3. */
+    @Column(name = "cart_version")
+    private Long cartVersion;
+
     @Column(name = "driver_id")
     private UUID driverId;
 
@@ -71,6 +75,21 @@ public class Order extends BaseEntity {
 
     @Column(name = "delivery_fee", nullable = false)
     private long deliveryFee;
+
+    @Column(name = "service_fee", nullable = false)
+    private long serviceFee;
+
+    @Column(name = "small_order_fee", nullable = false)
+    private long smallOrderFee;
+
+    @Column(name = "tax", nullable = false)
+    private long tax;
+
+    @Column(name = "promo_discount", nullable = false)
+    private long promoDiscount;
+
+    @Column(name = "tip", nullable = false)
+    private long tip;
 
     @Column(name = "total", nullable = false)
     private long total;
