@@ -32,6 +32,14 @@ spring:
         max.block.ms: 5000
         request.timeout.ms: 5000
         delivery.timeout.ms: 10000
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      properties:
+        # Fewer connection warnings while Kafka is down.
+        reconnect.backoff.max.ms: 10000
+    listener:
+      ack-mode: record
 
 server:
   port: 8087
@@ -43,6 +51,8 @@ clients:
 order:
   kafka:
     topic: ${ORDER_EVENTS_TOPIC:order.events}
+    delivery-topic: ${DELIVERY_EVENTS_TOPIC:delivery.events}
+    delivery-dead-letter-topic: ${DELIVERY_EVENTS_DLQ_TOPIC:delivery.events.dlq}
   outbox:
     poll-interval-ms: ${ORDER_OUTBOX_POLL_INTERVAL_MS:2000}
     cleanup-cron: "0 0 3 * * *"
