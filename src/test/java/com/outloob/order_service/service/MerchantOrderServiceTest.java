@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -29,7 +28,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -74,14 +72,14 @@ class MerchantOrderServiceTest {
     }
 
     @Test
-    void checksTheOwnerBeforeTheTransactionAndPublishesAfterTheCommit() {
+    void checksTheOwnerBeforeTheTransactionAndPublishesInsideIt() {
         service.accept(order.getId(), ownerId);
 
         InOrder steps = inOrder(restaurantClient, transactionManager, eventPublisher);
         steps.verify(restaurantClient).isOwner(order.getRestaurantId(), ownerId);
         steps.verify(transactionManager).getTransaction(any());
-        steps.verify(transactionManager).commit(any());
         steps.verify(eventPublisher).publish(any());
+        steps.verify(transactionManager).commit(any());
     }
 
     @Test
@@ -127,16 +125,6 @@ class MerchantOrderServiceTest {
         assertThatThrownBy(() -> service.markReady(order.getId(), ownerId))
                 .isInstanceOf(IllegalOrderTransitionException.class);
         assertNothingHappened();
-    }
-
-    @Test
-    void failedCommitPublishesNothing() {
-        doThrow(new ObjectOptimisticLockingFailureException(Order.class, order.getId()))
-                .when(transactionManager).commit(any());
-
-        assertThatThrownBy(() -> service.accept(order.getId(), ownerId))
-                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
-        verify(eventPublisher, never()).publish(any());
     }
 
     private void assertNothingHappened() {

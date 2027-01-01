@@ -34,25 +34,30 @@ own DTO copy, optimistic concurrency with a version, idempotency, testing with a
 branches / merge / conflicts.
 
 ### Day 3 — `POST /api/v1/orders` (in progress)
-- [x] **Step 1: V3 migration** (2026-12-31). `orders` got `service_fee`, `small_order_fee`, `tax`, `promo_discount`, `tip`
+- [x] **Step 1: V4 migration** (was V3; renumbered after the outbox V3 from #3) (2026-12-31). `orders` got `service_fee`, `small_order_fee`, `tax`, `promo_discount`, `tip`
   (default 0, never negative) and `cart_version` (null for old orders), plus the fields in `Order`.
   Verified: 82 tests green (`QuoteAmountsMigrationTest` runs all migrations on an empty database and refuses a
-  negative tax) + the app started on real Postgres 16 with V1→V3 applied.
+  negative tax) + the app started on real Postgres 16 with V1→V4 applied.
   Concepts: snapshot, additive migration (old rows keep working), CHECK constraint as the last line of defence.
-- [x] **Step 2: V4 migration, customer ID is `Long`** (2026-12-31). `orders.customer_id` is `BIGINT`; `Order.customerId`,
+- [x] **Step 2: V5 migration (was V4), customer ID is `Long`** (2026-12-31). `orders.customer_id` is `BIGINT`; `Order.customerId`,
   `OrderMapper.createOrder` and `OrderEvent.userId` are `Long`. Merchant controller, service and client not touched.
-  Verified: 83 tests green + on real Postgres 16: V4 applied on an empty table, and on a copy with an old order it
+  Verified: 83 tests green + on real Postgres 16: V5 applied on an empty table, and on a copy with an old order it
   stopped and rolled back (order kept).
   Concepts: the owner of an ID decides its type, destructive vs additive migration, fail loudly, transactional DDL.
 - [x] **Step 3: cart errors in `GlobalExceptionHandler`** (2026-12-31). `CartNotReadyForCheckoutException` → 422 with
   cart's `code` + `reason`; `CartServiceUnavailableException` → 503 `CART_SERVICE_UNAVAILABLE`.
   Verified: 86 tests green (3 new in `GlobalExceptionHandlerTest`); no endpoint uses them yet (step 5).
   Concepts: custom exception = what happened, global handler = how to answer over HTTP, try/catch only where we can act.
+- [x] **Merged `main` (Abdelrahman's #3: Kafka outbox + delivery events)** (2027-01-02). His outbox took V3, so ours
+  became V4/V5; 3 of his tests now pass a `Long` customer id. The migration tests run on **real Postgres 16 via
+  Testcontainers** (H2 can't read his partial index; skipped without Docker).
+  Verified: 113 tests green; a duplicate V3 on purpose makes the migration test fail.
+  Concepts: a semantic conflict (Git merges cleanly, the app still breaks), Testcontainers vs an H2 imitation.
 
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
-1. ~~V3 migration: fee columns + `cart_version`~~ ✅
-2. ~~V4 migration: `customer_id` → `BIGINT`, customer ID is `Long` in code~~ ✅
+1. ~~V4 migration: fee columns + `cart_version`~~ ✅
+2. ~~V5 migration: `customer_id` → `BIGINT`, customer ID is `Long` in code~~ ✅
 3. ~~`GlobalExceptionHandler`: cart errors → 422 / 503~~ ✅
 4. `OrderService.checkout(userId)`: quote → build the order (lines and **all amounts copied from the quote**,
    never recalculated) → save `PENDING_PAYMENT`.
@@ -77,7 +82,8 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 ## Changes from the original plan (artifact)
 - Payment is **Paymob** (`checkoutUrl`), not Stripe `clientSecret`.
 - Checkout quote is computed live (no stored quote table); consume uses the cart **version** instead of a quote id.
-- Events on **Kafka** (decided), via `OrderEventPublisher` (logging implementation until Kafka is wired).
+- Events on **Kafka** (decided), via `OrderEventPublisher` → outbox table → `OutboxRelay` (topic `order.events`).
+  Call `publish` inside the transaction that changes the order, or it fails (`Propagation.MANDATORY`).
 - `cart_id` from the plan has no source: cart is keyed by user id → use `cart_version`.
 
 ## Open questions
@@ -94,4 +100,4 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 - `/internal/**` endpoints have no service-to-service auth yet.
 - `otlob-configs/order-service.yml` needs `clients.cart.url` (and `clients.restaurant.url`).
 - `PaymentMethod` still has `WALLET` and `CASH`; the plan is card only.
-- Only `QuoteAmountsMigrationTest` runs the Flyway files (on H2, not Postgres); the other tests use `create-drop`.
+- Only the two migration tests run the Flyway files (real Postgres); the other tests use H2 `create-drop`.

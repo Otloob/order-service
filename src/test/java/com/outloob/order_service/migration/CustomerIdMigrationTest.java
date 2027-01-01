@@ -2,34 +2,44 @@ package com.outloob.order_service.migration;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
-import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** V4: customer_id becomes the Long user id that auth-service creates. */
+/**
+ * V5: customer_id becomes the Long user id that auth-service creates.
+ * Runs on a real PostgreSQL in Docker, and is skipped when Docker is not running.
+ */
+@Testcontainers(disabledWithoutDocker = true)
 class CustomerIdMigrationTest {
 
-    private JdbcDataSource dataSource;
+    @Container
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+
+    private DriverManagerDataSource dataSource;
     private JdbcTemplate jdbc;
 
     @BeforeEach
-    void databaseAtV3() {
-        dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:mem:" + UUID.randomUUID()
-                + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1");
+    void databaseAtV4() {
+        dataSource = new DriverManagerDataSource(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         jdbc = new JdbcTemplate(dataSource);
-        migrateTo("3");
+        flyway(null).clean();   // every test starts from an empty database
+        migrateTo("4");
     }
 
     @Test
     void acceptsARealUserId() {
-        migrateTo("4");
+        migrateTo("5");
 
         insertOrderOf(42L);
 
@@ -40,7 +50,7 @@ class CustomerIdMigrationTest {
     void stopsWhenOldOrdersExist() {
         insertOrderOf(UUID.randomUUID());
 
-        assertThatThrownBy(() -> migrateTo("4")).isInstanceOf(FlywayException.class);
+        assertThatThrownBy(() -> migrateTo("5")).isInstanceOf(FlywayException.class);
     }
 
     private void insertOrderOf(Object customerId) {
@@ -52,11 +62,17 @@ class CustomerIdMigrationTest {
     }
 
     private void migrateTo(String version) {
-        Flyway.configure()
+        flyway(version).migrate();
+    }
+
+    private Flyway flyway(String target) {
+        var config = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
-                .target(version)
-                .load()
-                .migrate();
+                .cleanDisabled(false);
+        if (target != null) {
+            config.target(target);
+        }
+        return config.load();
     }
 }

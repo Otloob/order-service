@@ -24,8 +24,17 @@ spring:
   flyway:
     enabled: false
 
+  # Only the Kafka tests start a broker.
+  kafka:
+    listener:
+      auto-startup: false
+
 eureka:
   client:
     enabled: false
     register-with-eureka: false
     fetch-registry: false
+
+order:
+  scheduling:
+    enabled: false

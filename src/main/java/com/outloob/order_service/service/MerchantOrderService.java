@@ -6,6 +6,7 @@ import com.outloob.order_service.dto.merchant.RejectReason;
 import com.outloob.order_service.entity.ActorType;
 import com.outloob.order_service.entity.Order;
 import com.outloob.order_service.entity.OrderStatus;
+import com.outloob.order_service.entity.OrderStatusHistory;
 import com.outloob.order_service.event.OrderEvent;
 import com.outloob.order_service.event.OrderEventPublisher;
 import com.outloob.order_service.event.OrderEventType;
@@ -72,26 +73,19 @@ public class MerchantOrderService {
             throw new OrderNotFoundException();
         }
 
-        Change change = transactionTemplate.execute(tx -> {
+        return transactionTemplate.execute(tx -> {
             Order order = findOrder(orderId);
-            boolean changed = orderMapper.transitionTo(
-                    order, next, ActorType.RESTAURANT, userId, reason, Instant.now()) != null;
-            return new Change(
-                    MerchantOrderResponse.from(order),
-                    changed ? OrderEvent.of(eventType, order) : null);
+            OrderStatusHistory change = orderMapper.transitionTo(
+                    order, next, ActorType.RESTAURANT, userId, reason, Instant.now());
+            // A repeated action changes nothing, so it has no event.
+            if (change != null) {
+                eventPublisher.publish(OrderEvent.of(eventType, order));
+            }
+            return MerchantOrderResponse.from(order);
         });
-
-        // Only reached after the commit. A repeated action has no event.
-        if (change.event() != null) {
-            eventPublisher.publish(change.event());
-        }
-        return change.response();
     }
 
     private Order findOrder(UUID orderId) {
         return orderRepository.findById(orderId).orElseThrow(OrderNotFoundException::new);
-    }
-
-    private record Change(MerchantOrderResponse response, OrderEvent event) {
     }
 }
