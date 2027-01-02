@@ -53,15 +53,18 @@ branches / merge / conflicts.
   Testcontainers** (H2 can't read his partial index; skipped without Docker).
   Verified: 113 tests green; a duplicate V3 on purpose makes the migration test fail.
   Concepts: a semantic conflict (Git merges cleanly, the app still breaks), Testcontainers vs an H2 imitation.
+- [x] **Step 4: `OrderService.checkout(customerId, deliveryAddress)`** (2027-01-02). Quote → `OrderMapper.fromQuote`
+  (copies every amount, never `addItem`, which recalculates) → saved as `PENDING_PAYMENT`. No Kafka event before payment.
+  Verified: 116 tests green (3 new in `OrderServiceTest`, one with a refused cart: nothing saved). Not run live yet (step 5).
+  Concepts: thin service, no DB transaction around an HTTP call, mocks for neighbours and the real class for the logic.
 
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
 1. ~~V4 migration: fee columns + `cart_version`~~ ✅
 2. ~~V5 migration: `customer_id` → `BIGINT`, customer ID is `Long` in code~~ ✅
 3. ~~`GlobalExceptionHandler`: cart errors → 422 / 503~~ ✅
-4. `OrderService.checkout(userId)`: quote → build the order (lines and **all amounts copied from the quote**,
-   never recalculated) → save `PENDING_PAYMENT`.
-5. `POST /api/v1/orders` (user from `X-User-Id` until JWT) + `Idempotency-Key` header, so a double tap creates one order.
+4. ~~`OrderService.checkout`: quote → order → `PENDING_PAYMENT`~~ ✅
+5. `POST /api/v1/orders` (user from `X-User-Id` until JWT, `deliveryAddress` in the body, not blank) + `Idempotency-Key` header, so a double tap creates one order.
 6. Tests (service + controller, including failure cases) → PR.
 
 Later: Day 4 payment (`PaymentClient` → payment-service `POST /api/payments/internal-checkout` → `checkoutUrl`),
@@ -75,6 +78,7 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 | Restaurant and menu item IDs are **`UUID`** (checked in restaurant-service); `rst_1` is only stub data in cart. | Same rule: the owner of the ID decides. |
 | **Kafka** for all events (no RabbitMQ). | One broker for the platform; delivery-service already uses it. |
 | Order amounts are **copied from the cart quote**, never recalculated in order. | cart-service owns pricing; the customer must pay what the cart showed. |
+| The **customer sends the delivery address** in the order request. | The quote has no address; no extra service to depend on. |
 | `PRICE_CHANGED` **blocks** checkout until the customer calls accept-prices. | The customer must see the new price before paying. |
 | Clear the cart with `consume` + expected version **after payment succeeds**, over HTTP for now. | Never delete items added after the order; keep the cart if payment fails. |
 | `consume` 409 is **not an error** for order (log and continue). | The order is already paid; the cart matters less. |
@@ -95,7 +99,10 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 - restaurant-service has no `POST /internal/v1/restaurants/{id}/menu-snapshot` yet (cart uses a WireMock stub), and its
   prices are `Double`, not piasters. Without it no real cart can be priced.
 - There is no promotion-service repo, so promos only work against the stub.
-- The checkout quote has no delivery address: take it from the order request (recommended) or from user-service?
+- The quote has option IDs but no option names, so `order_items.options` holds IDs and the restaurant cannot read them.
+  cart-service should add the names to the quote.
+- The cart stub uses `rst_1` / `itm_burger`; order needs `UUID`s, so change the stub data before the live run in step 5.
+- A local `order_db` created before the #3 merge has the old V3/V4 and Flyway refuses it: `docker compose down -v`.
 - Port 8085 is used by both cart-service and api-gateway in `otlob-configs`.
 - `/internal/**` endpoints have no service-to-service auth yet.
 - `otlob-configs/order-service.yml` needs `clients.cart.url` (and `clients.restaurant.url`).
