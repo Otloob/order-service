@@ -57,6 +57,11 @@ branches / merge / conflicts.
   (copies every amount, never `addItem`, which recalculates) → saved as `PENDING_PAYMENT`. No Kafka event before payment.
   Verified: 116 tests green (3 new in `OrderServiceTest`, one with a refused cart: nothing saved). Not run live yet (step 5).
   Concepts: thin service, no DB transaction around an HTTP call, mocks for neighbours and the real class for the logic.
+- [x] **Step 5a: `POST /api/v1/orders`** (2027-01-02). `OrderController` + `CreateOrderRequest` (address only, never prices)
+  + `CustomerOrderResponse`; answers 201.
+  Verified: 120 tests green (4 new in `OrderControllerTest`) + live with the real cart-service and Postgres 16: 201 and the
+  saved row matches the cart (total 44312), empty cart 422, no location 422 with `reason`, cart down 503.
+  Concepts: DTO vs entity, never trust prices from the client, `@Valid`, 201 Created.
 
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
@@ -64,7 +69,8 @@ Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with
 2. ~~V5 migration: `customer_id` → `BIGINT`, customer ID is `Long` in code~~ ✅
 3. ~~`GlobalExceptionHandler`: cart errors → 422 / 503~~ ✅
 4. ~~`OrderService.checkout`: quote → order → `PENDING_PAYMENT`~~ ✅
-5. `POST /api/v1/orders` (user from `X-User-Id` until JWT, `deliveryAddress` in the body, not blank) + `Idempotency-Key` header, so a double tap creates one order.
+5. a. ~~`POST /api/v1/orders`~~ ✅
+   b. `Idempotency-Key` header (required), V6 `idempotency_key` unique per customer, so a double tap creates one order.
 6. Tests (service + controller, including failure cases) → PR.
 
 Later: Day 4 payment (`PaymentClient` → payment-service `POST /api/payments/internal-checkout` → `checkoutUrl`),
@@ -101,7 +107,8 @@ Day 5 payment succeeded → `PLACED` → `cartClient.consume` → `ORDER_PLACED`
 - There is no promotion-service repo, so promos only work against the stub.
 - The quote has option IDs but no option names, so `order_items.options` holds IDs and the restaurant cannot read them.
   cart-service should add the names to the quote.
-- The cart stub uses `rst_1` / `itm_burger`; order needs `UUID`s, so change the stub data before the live run in step 5.
+- The cart stub uses `rst_1` / `itm_burger`; order needs `UUID`s, so change the stub data (the step 5a live run
+  used a temporary UUID stub).
 - A local `order_db` created before the #3 merge has the old V3/V4 and Flyway refuses it: `docker compose down -v`.
 - Port 8085 is used by both cart-service and api-gateway in `otlob-configs`.
 - `/internal/**` endpoints have no service-to-service auth yet.
