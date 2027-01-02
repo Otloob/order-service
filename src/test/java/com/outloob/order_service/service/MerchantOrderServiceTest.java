@@ -51,7 +51,7 @@ class MerchantOrderServiceTest {
 
     @BeforeEach
     void placedOrder() {
-        order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         orderMapper.transitionTo(order, OrderStatus.PLACED);
         when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
         when(restaurantClient.isOwner(order.getRestaurantId(), ownerId)).thenReturn(true);

@@ -161,7 +161,7 @@ class DeliveryEventListenerTest {
     }
 
     private UUID save(OrderStatus status) {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         orderMapper.transitionTo(order, OrderStatus.PLACED);
         if (status == OrderStatus.REJECTED) {
             orderMapper.transitionTo(order, status);

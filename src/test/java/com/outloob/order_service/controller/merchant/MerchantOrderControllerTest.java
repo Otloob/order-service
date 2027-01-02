@@ -217,7 +217,7 @@ class MerchantOrderControllerTest {
     }
 
     private UUID save(OrderStatus status) {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), restaurantId, PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, restaurantId, PaymentMethod.CARD);
         orderMapper.addItem(order, orderMapper.createItem(UUID.randomUUID(), "Burger", 15000L, 2));
         orderMapper.applyDeliveryFee(order, 2000L);
         if (status != OrderStatus.PENDING_PAYMENT) {

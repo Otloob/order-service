@@ -81,7 +81,7 @@ class OrderOutboxTest {
     @BeforeEach
     void placedOrder() {
         outboxEventRepository.deleteAll();
-        Order placed = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order placed = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         orderMapper.addItem(placed, orderMapper.createItem(UUID.randomUUID(), "Burger", 15000L, 2));
         orderMapper.transitionTo(placed, OrderStatus.PLACED);
         placed.setPaymentId("pay_91x");

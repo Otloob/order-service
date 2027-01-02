@@ -139,7 +139,7 @@ class DeliveryEventServiceTest {
     }
 
     private Order order(OrderStatus status) {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         if (PATH.contains(status)) {
             PATH.subList(1, PATH.indexOf(status) + 1).forEach(next -> orderMapper.transitionTo(order, next));
         } else {

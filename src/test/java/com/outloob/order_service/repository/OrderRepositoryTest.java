@@ -58,7 +58,7 @@ class OrderRepositoryTest {
 
     @Test
     void hidesOrdersCancelledBeforePayment() {
-        Order unpaid = orderMapper.createOrder(UUID.randomUUID(), restaurantId, PaymentMethod.CARD);
+        Order unpaid = orderMapper.createOrder(42L, restaurantId, PaymentMethod.CARD);
         orderMapper.transitionTo(unpaid, OrderStatus.CANCELLED);
         orderRepository.saveAndFlush(unpaid);
         Order paid = savePlaced(restaurantId, NOON);
@@ -105,7 +105,7 @@ class OrderRepositoryTest {
     }
 
     private Order savePlaced(UUID restaurant, Instant placedAt) {
-        Order order = orderMapper.createOrder(UUID.randomUUID(), restaurant, PaymentMethod.CARD);
+        Order order = orderMapper.createOrder(42L, restaurant, PaymentMethod.CARD);
         orderMapper.addItem(order, orderMapper.createItem(UUID.randomUUID(), "Burger", 15000L, 1));
         orderMapper.transitionTo(order, OrderStatus.PLACED, ActorType.PAYMENT, null, null, placedAt);
         return orderRepository.saveAndFlush(order);

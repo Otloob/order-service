@@ -49,6 +49,25 @@ public class GlobalExceptionHandler {
                 ex.getMessage(), List.of(), request);
     }
 
+    /** The customer can fix the cart, so the code and reason from cart-service are passed on. */
+    @ExceptionHandler(CartNotReadyForCheckoutException.class)
+    public ResponseEntity<ProblemDetail> handleCartNotReady(
+            CartNotReadyForCheckoutException ex, HttpServletRequest request) {
+        ResponseEntity<ProblemDetail> response = respond(HttpStatus.UNPROCESSABLE_CONTENT, ex.getCode(),
+                "Cart Not Ready", ex.getMessage(), List.of(), request);
+        if (ex.getReason() != null) {
+            response.getBody().setProperty("reason", ex.getReason());
+        }
+        return response;
+    }
+
+    @ExceptionHandler(CartServiceUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleCartServiceUnavailable(
+            CartServiceUnavailableException ex, HttpServletRequest request) {
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, "CART_SERVICE_UNAVAILABLE", "Service Unavailable",
+                ex.getMessage(), List.of(), request);
+    }
+
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<ProblemDetail> handleMissingHeader(
             MissingRequestHeaderException ex, HttpServletRequest request) {

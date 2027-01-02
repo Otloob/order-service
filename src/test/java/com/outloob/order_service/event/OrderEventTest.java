@@ -15,7 +15,7 @@ class OrderEventTest {
     @Test
     void copiesTheOrderFields() {
         OrderMapper mapper = new OrderMapper();
-        Order order = mapper.createOrder(UUID.randomUUID(), UUID.randomUUID(), PaymentMethod.CARD);
+        Order order = mapper.createOrder(42L, UUID.randomUUID(), PaymentMethod.CARD);
         mapper.addItem(order, mapper.createItem(UUID.randomUUID(), "Burger", 46957L, 1));
         order.setPaymentId("pay_91x");
         mapper.transitionTo(order, OrderStatus.PLACED);

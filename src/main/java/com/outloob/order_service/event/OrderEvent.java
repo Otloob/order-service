@@ -10,7 +10,7 @@ public record OrderEvent(
         UUID eventId,
         OrderEventType type,
         UUID orderId,
-        UUID userId,
+        Long userId,
         UUID restaurantId,
         OrderStatus status,
         long total,

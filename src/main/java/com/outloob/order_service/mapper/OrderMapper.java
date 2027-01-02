@@ -1,5 +1,6 @@
 package com.outloob.order_service.mapper;
 
+import com.outloob.order_service.client.cart.CartQuote;
 import com.outloob.order_service.entity.ActorType;
 import com.outloob.order_service.entity.Order;
 import com.outloob.order_service.entity.OrderItem;
@@ -11,6 +12,7 @@ import com.outloob.order_service.exception.IllegalOrderTransitionException;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -18,7 +20,7 @@ import java.util.UUID;
 @Component
 public class OrderMapper {
 
-    public Order createOrder(UUID customerId, UUID restaurantId, PaymentMethod paymentMethod) {
+    public Order createOrder(Long customerId, UUID restaurantId, PaymentMethod paymentMethod) {
         Objects.requireNonNull(customerId, "customerId must not be null");
         Objects.requireNonNull(restaurantId, "restaurantId must not be null");
         Objects.requireNonNull(paymentMethod, "paymentMethod must not be null");
@@ -33,8 +35,50 @@ public class OrderMapper {
                         ? PaymentStatus.PENDING
                         : PaymentStatus.PENDING_COLLECTION)
                 .build();
-        addHistory(order, null, order.getStatus(), ActorType.CUSTOMER, customerId, null, Instant.now());
+        // No actorId: that column is still a UUID (merchant code). The customer is order.customerId.
+        addHistory(order, null, order.getStatus(), ActorType.CUSTOMER, null, null, Instant.now());
         return order;
+    }
+
+    /**
+     * Turns the priced cart into an unpaid order. Every amount is copied, never recalculated:
+     * the customer must pay exactly what the cart showed.
+     */
+    public Order fromQuote(Long customerId, String deliveryAddress, CartQuote quote) {
+        Order order = createOrder(customerId, UUID.fromString(quote.restaurantId()), PaymentMethod.CARD);
+        order.setDeliveryAddress(deliveryAddress);
+        order.setCartVersion(quote.version());
+        order.setCurrency(quote.currency());
+
+        CartQuote.Pricing pricing = quote.pricing();
+        order.setFoodSubtotal(pricing.subtotal());
+        order.setPromoDiscount(pricing.promoDiscount());
+        order.setDeliveryFee(pricing.deliveryFee());
+        order.setServiceFee(pricing.serviceFee());
+        order.setSmallOrderFee(pricing.smallOrderFee());
+        order.setTax(pricing.tax());
+        order.setTip(pricing.tip());
+        order.setTotal(pricing.total());
+
+        for (CartQuote.Line line : quote.lines()) {
+            OrderItem item = fromQuoteLine(line);
+            // Not addItem(): it recalculates the total without the fees and the tax.
+            item.setOrder(order);
+            order.getItems().add(item);
+        }
+        return order;
+    }
+
+    private OrderItem fromQuoteLine(CartQuote.Line line) {
+        OrderItem item = createItem(
+                UUID.fromString(line.itemId()), line.name(), line.unitPrice(), line.quantity(), line.notes());
+        item.setLineTotal(line.lineTotal());
+        item.setOptions(joinOptions(line.optionIds()));
+        return item;
+    }
+
+    private static String joinOptions(List<String> optionIds) {
+        return optionIds == null || optionIds.isEmpty() ? null : String.join(",", optionIds);
     }
 
     public OrderItem createItem(UUID itemId,
