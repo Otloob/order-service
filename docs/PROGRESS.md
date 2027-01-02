@@ -62,6 +62,11 @@ branches / merge / conflicts.
   Verified: 120 tests green (4 new in `OrderControllerTest`) + live with the real cart-service and Postgres 16: 201 and the
   saved row matches the cart (total 44312), empty cart 422, no location 422 with `reason`, cart down 503.
   Concepts: DTO vs entity, never trust prices from the client, `@Valid`, 201 Created.
+- [x] **Step 5b: `Idempotency-Key`** (2027-01-02). Required `UUID` header; V6 adds `orders.idempotency_key`, unique per
+  customer. `OrderService.checkout` returns the existing order for a known key; if two taps race, the database refuses
+  the second and it gets the first order back.
+  Verified: 123 tests green (incl. two simultaneous requests) + on real Postgres 16: 5 taps at once = 1 order (4 refused).
+  Concepts: idempotency, race condition (check-then-insert is not enough), unique constraint as the referee.
 
 ## Next: Day 3 — `POST /api/v1/orders` (branch `feat/order-create`, from `main`)
 Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with the cart's exact prices.
@@ -70,7 +75,7 @@ Goal: the customer taps "Order", and an order is saved as `PENDING_PAYMENT` with
 3. ~~`GlobalExceptionHandler`: cart errors → 422 / 503~~ ✅
 4. ~~`OrderService.checkout`: quote → order → `PENDING_PAYMENT`~~ ✅
 5. a. ~~`POST /api/v1/orders`~~ ✅
-   b. `Idempotency-Key` header (required), V6 `idempotency_key` unique per customer, so a double tap creates one order.
+   b. ~~`Idempotency-Key`~~ ✅
 6. Tests (service + controller, including failure cases) → PR.
 
 Later: Day 4 payment (`PaymentClient` → payment-service `POST /api/payments/internal-checkout` → `checkoutUrl`),

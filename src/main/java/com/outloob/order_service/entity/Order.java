@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,7 +25,8 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", uniqueConstraints = @UniqueConstraint(
+        name = "uk_orders_customer_idempotency_key", columnNames = {"customer_id", "idempotency_key"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -40,6 +42,10 @@ public class Order extends BaseEntity {
 
     @Column(name = "customer_id", nullable = false)
     private Long customerId;
+
+    /** Sent by the app; a repeated request has the same key. Null for orders older than V6. */
+    @Column(name = "idempotency_key", updatable = false)
+    private UUID idempotencyKey;
 
     @Column(name = "restaurant_id", nullable = false)
     private UUID restaurantId;

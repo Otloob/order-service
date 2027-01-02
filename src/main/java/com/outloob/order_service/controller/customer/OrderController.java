@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 // TODO: read the user from the verified token once the gateway sends it. X-User-Id can be faked.
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -23,12 +25,17 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    /** Orders everything in the customer's cart. The order then waits for payment. */
+    /**
+     * Orders everything in the customer's cart. The order then waits for payment.
+     * The app creates one Idempotency-Key per order and sends it again when it retries.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CustomerOrderResponse> create(
-            @RequestHeader("X-User-Id") Long userId, @Valid @RequestBody CreateOrderRequest request) {
-        Order order = orderService.checkout(userId, request.deliveryAddress());
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+            @Valid @RequestBody CreateOrderRequest request) {
+        Order order = orderService.checkout(userId, idempotencyKey, request.deliveryAddress());
         return ApiResponse.success(CustomerOrderResponse.from(order), "Order created");
     }
 }

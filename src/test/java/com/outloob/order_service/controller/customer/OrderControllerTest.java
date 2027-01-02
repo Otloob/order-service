@@ -1,5 +1,6 @@
 package com.outloob.order_service.controller.customer;
 
+import com.jayway.jsonpath.JsonPath;
 import com.outloob.order_service.client.cart.CartClient;
 import com.outloob.order_service.client.cart.CartQuote;
 import com.outloob.order_service.entity.Order;
@@ -18,6 +19,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -87,8 +93,60 @@ class OrderControllerTest {
         assertThat(orderRepository.count()).isZero();
     }
 
+    @Test
+    void needsAnIdempotencyKey() throws Exception {
+        mvc.perform(post("/api/v1/orders").header("X-User-Id", 42)
+                        .contentType(MediaType.APPLICATION_JSON).content(ADDRESS_BODY))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void sameKeyGivesTheSameOrderAndAnotherKeyANewOne() throws Exception {
+        when(cartClient.getCheckoutQuote("42")).thenReturn(quote());
+        UUID key = UUID.randomUUID();
+
+        String first = createWith(key);
+        String repeated = createWith(key);
+        String another = createWith(UUID.randomUUID());
+
+        assertThat(repeated).isEqualTo(first);
+        assertThat(another).isNotEqualTo(first);
+        assertThat(orderRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void twoTapsAtTheSameMomentCreateOneOrder() throws Exception {
+        // Both requests wait for each other here, so both have already found no existing order.
+        CyclicBarrier bothAreHere = new CyclicBarrier(2);
+        when(cartClient.getCheckoutQuote("42")).thenAnswer(call -> {
+            bothAreHere.await(10, TimeUnit.SECONDS);
+            return quote();
+        });
+        UUID key = UUID.randomUUID();
+
+        try (ExecutorService taps = Executors.newFixedThreadPool(2)) {
+            Future<String> first = taps.submit(() -> createWith(key));
+            Future<String> second = taps.submit(() -> createWith(key));
+            assertThat(first.get()).isEqualTo(second.get());
+        }
+        assertThat(orderRepository.count()).isEqualTo(1);
+    }
+
+    /** Returns the id of the order in the answer. */
+    private String createWith(UUID key) throws Exception {
+        String answer = mvc.perform(order(ADDRESS_BODY, key).header("X-User-Id", 42))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(answer, "$.data.id");
+    }
+
     private static MockHttpServletRequestBuilder order(String body) {
-        return post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(body);
+        return order(body, UUID.randomUUID());
+    }
+
+    private static MockHttpServletRequestBuilder order(String body, UUID key) {
+        return post("/api/v1/orders").header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private static CartQuote quote() {
